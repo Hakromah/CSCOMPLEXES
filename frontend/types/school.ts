@@ -157,16 +157,75 @@ export interface ExamResult {
   student?: SchoolUser;
 }
 
+export type MaterialCategory =
+  | 'COURSE_NOTES'
+  | 'TEXTBOOK'
+  | 'EXERCISE'
+  | 'EXAM_PREP'
+  | 'SYLLABUS'
+  | 'ANNOUNCEMENT'
+  | 'ADMINISTRATIVE'
+  | 'OTHER';
+
+export type MaterialVisibility = 'GENERAL' | 'CLASS_SPECIFIC';
+
 export interface LearningMaterial {
   id: number;
   title: string;
   description?: string;
-  fileUrl?: string;
+  category?: MaterialCategory;
+  visibility?: MaterialVisibility;
+  fileUrl?: string | null;
+  fileName?: string;
+  fileSize?: number;
+  fileType?: string;
+  pageCount?: number | null;
+  downloadCount?: number;
+  uploadedByAdminOnBehalf?: boolean;
   file?: any;
-  classe?: SchoolClass;
-  subject?: Subject;
-  uploadedBy?: SchoolUser;
+  classe?: SchoolClass | null;
+  className?: string | null;
+  targetClasses?: Array<{ id: number; name: string; grade?: string | null }>;
+  subject?: Subject | null;
+  uploadedBy?: {
+    id: number;
+    name?: string;
+    firstName?: string | null;
+    lastName?: string | null;
+    username?: string | null;
+    userId?: string | null;
+    schoolRole?: string | null;
+  } | null;
+  teacher?: {
+    id: number;
+    name?: string;
+    firstName?: string | null;
+    lastName?: string | null;
+    username?: string | null;
+    userId?: string | null;
+    email?: string | null;
+  } | null;
   createdAt: string;
+  updatedAt?: string;
+}
+
+export interface MaterialAnalytics {
+  totalMaterials: number;
+  generalCount: number;
+  classSpecificCount: number;
+  teacherUploadsCount: number;
+  adminOnBehalfCount: number;
+  totalDownloads: number;
+  totalStorageBytes: number;
+  activeTeachersCount: number;
+  byClass: Array<{
+    classId: number;
+    className: string;
+    grade?: string | null;
+    materialCount: number;
+    downloads: number;
+    totalBytes: number;
+  }>;
 }
 
 // ─── Attendance Types ────────────────────────────────────────────────────────

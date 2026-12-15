@@ -19,6 +19,9 @@ export interface StrapiMediaItem {
    url: string;
    alternativeText: string | null;
    name: string;
+   mime?: string | null;
+   ext?: string | null;
+   size?: number | null;
    formats?: {
       thumbnail?: StrapiMediaFormat;
       small?: StrapiMediaFormat;
@@ -242,6 +245,13 @@ export interface StrapiAcademicResource {
    id: number;
    documentId?: string;
    name: string;
+   description?: string | null;
+   category?: string | null;
+   level?: string | null;
+   academicYear?: string | null;
+   pageCount?: number | null;
+   sortOrder?: number | null;
+   createdAt?: string | null;
    file: StrapiMediaItem | StrapiMediaItem[] | null;
 }
 
@@ -251,6 +261,9 @@ export interface StrapiSchoolCalendar {
    documentId?: string;
    year: string;
    label: string | null;
+   level?: string | null;
+   description?: string | null;
+   createdAt?: string | null;
    file: StrapiMediaItem | StrapiMediaItem[] | null;
 }
 // ─────────────────────────────────────────────
@@ -530,15 +543,33 @@ export interface AcademicSection {
 
 export interface AcademicResource {
    id: number;
+   documentId?: string;
    name: string;
+   description?: string;
+   category?: string;
+   level?: string;
+   academicYear?: string;
+   pageCount?: number | null;
+   sortOrder?: number;
    fileUrl: string;
+   fileName?: string;
+   fileSize?: number;
+   fileMime?: string;
+   createdAt?: string;
 }
 
 export interface SchoolCalendar {
    id: number;
+   documentId?: string;
    year: string;
    label: string;
+   level?: string;
+   description?: string;
    fileUrl: string;
+   fileName?: string;
+   fileSize?: number;
+   fileMime?: string;
+   createdAt?: string;
 }
 
 export interface AboutPageData {

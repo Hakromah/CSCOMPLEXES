@@ -25,7 +25,7 @@ export default {
           'getAllClasses', 'createClass', 'updateClass', 'deleteClass', 'assignTeacher',
           'assignStudent', 'getClassesForStudent', 'getClassesForTeacher', 'unassignTeacher', 'unassignStudent',
           'getAllSubjects', 'createSubject',
-          'updateSubject', 'deleteSubject', 'getAllMaterials', 'createMaterial',
+          'updateSubject', 'deleteSubject', 'getAllMaterials', 'createMaterial', 'uploadMaterial', 'updateMaterial',
           'deleteMaterial', 'getMaterialAnalytics', 'getAllTimetables', 'createTimetable', 'updateTimetable', 'deleteTimetable',
           'validateTimetable', 'auditTimetable', 'duplicateDay', 'duplicateClass', 'duplicateTerm', 'publishTimetable', 'bulkDeleteTimetable', 'getTimetableAnalytics',
           'getAllRooms', 'createRoom', 'updateRoom', 'deleteRoom',
@@ -51,7 +51,7 @@ export default {
           'saveBulkResults', 'createResult', 'updateResult', 'submitResults',
           'getResults', 'filterResults', 'submitMarks', 'getMyTimetable',
           'getAllSubjects', 'updateProfile', 'changePassword',
-          'getTeacherMaterials', 'getMyClassesForMaterials', 'uploadTeacherMaterial', 'deleteTeacherMaterial',
+          'getTeacherMaterials', 'getMyClassesForMaterials', 'uploadTeacherMaterial', 'updateTeacherMaterial', 'deleteTeacherMaterial',
           'getStudentTranscriptsList', 'previewTranscript',
           'getDynamicGradebook', 'getAssessmentCategories', 'getAssessmentBlueprints', 'getGradingSchemes', 'getTeacherAcademicResults'
         ].map(act => `api::school-teacher.school-teacher.${act}`);
@@ -59,7 +59,7 @@ export default {
                 const schoolStudentActions = [
           'getProfile', 'updateProfile', 'changePassword',
           'getMyClasses', 'getMyAttendance', 'getMyTimetable',
-          'getMyExams', 'getMyResults', 'getMaterialsByClass',
+          'getMyExams', 'getMyResults', 'getAllMaterials', 'getMaterialsByClass',
           'getSemesterTranscript', 'getDashboardStats', 'previewTranscript', 'getStudentTranscriptsList',
           'getMyEvents', 'getCalendar', 'getAcademicResults'
         ].map(act => `api::school-student.school-student.${act}`);
@@ -149,6 +149,18 @@ export default {
         const schoolRoomActions = ['find', 'findOne', 'create', 'update', 'delete'].map(act => `api::school-room.school-room.${act}`);
         const timeSlotActions = ['find', 'findOne', 'create', 'update', 'delete'].map(act => `api::time-slot.time-slot.${act}`);
         const timetableEntryActions = ['find', 'findOne', 'create', 'update', 'delete'].map(act => `api::timetable-entry.timetable-entry.${act}`);
+        const learningMaterialActions = [
+          'initUpload', 'uploadChunk', 'completeUpload', 'abortUpload',
+          'createDownloadTicket', 'streamFile'
+        ].map(act => `api::learning-material.learning-material.${act}`);
+        const adminPrivateDocActions = [
+          'list', 'stats', 'initUpload', 'uploadChunk', 'completeUpload',
+          'abortUpload', 'updateDoc', 'deleteDoc', 'createTicket', 'streamFile'
+        ].map(act => `api::admin-private-document.admin-private-document.${act}`);
+        const publicAcademicAdminActions = [
+          'listPublicAcademic', 'completeResourceUpload', 'completeCalendarUpload',
+          'deletePublicResource', 'deletePublicCalendar'
+        ].map(act => `api::academic-resource.academic-resource.${act}`);
 
         const allActions = [
           ...schoolAdminActions, 
@@ -187,6 +199,9 @@ export default {
           ...schoolRoomActions,
           ...timeSlotActions,
           ...timetableEntryActions,
+          ...learningMaterialActions,
+          ...adminPrivateDocActions,
+          ...publicAcademicAdminActions,
           'api::contact-message.contact-message.create',
           'api::newsletter-subscription.newsletter-subscription.create',
           'plugin::users-permissions.user.find',

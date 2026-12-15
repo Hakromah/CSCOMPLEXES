@@ -204,18 +204,39 @@ export default {
     const user = ctx.state.user;
     if (!user || user.schoolRole !== 'PARENT') return ctx.unauthorized('Access denied');
     try { await _verifyParentAccess(user, Number(ctx.params.id)); } catch (e: any) { ctx.status = e.status; return (ctx.body = { error: e.message }); }
+    const lmService = strapi.service('api::learning-material.learning-material') as any;
     const classes = await strapi.db.query('api::school-class.school-class').findMany({
       where: { students: { id: Number(ctx.params.id) } },
       select: ['id'],
     }) as any[];
     const classIds = classes.map((c: any) => c.id);
-    if (!classIds.length) { ctx.body = []; return; }
-    const materials = await strapi.db.query('api::learning-material.learning-material').findMany({
-      where: { classe: { id: { $in: classIds } } },
-      populate: ['subject', 'uploadedBy'],
-      orderBy: { createdAt: 'desc' },
-    });
-    ctx.body = materials;
+    const populate = ['classe', 'targetClasses', 'subject', 'uploadedBy', 'teacher', 'file'];
+
+    const queries: Array<Promise<any[]>> = [
+      (strapi.entityService.findMany as any)('api::learning-material.learning-material', {
+        filters: { visibility: 'GENERAL' },
+        populate,
+        sort: [{ createdAt: 'desc' }],
+      }),
+    ];
+
+    if (classIds.length > 0) {
+      queries.push(
+        (strapi.entityService.findMany as any)('api::learning-material.learning-material', {
+          filters: { classe: { id: { $in: classIds } } },
+          populate,
+          sort: [{ createdAt: 'desc' }],
+        }),
+        (strapi.entityService.findMany as any)('api::learning-material.learning-material', {
+          filters: { targetClasses: { id: { $in: classIds } } },
+          populate,
+          sort: [{ createdAt: 'desc' }],
+        })
+      );
+    }
+
+    const results = await Promise.all(queries);
+    ctx.body = lmService.deduplicateAndSerialize(results.flat());
   },
 
   // ─── Transcripts ──────────────────────────────────────────────────────

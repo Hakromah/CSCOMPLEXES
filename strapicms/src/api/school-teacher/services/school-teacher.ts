@@ -543,83 +543,45 @@ export default () => ({
   },
 
   async getTeacherMaterials(teacherId: number) {
-    const materials = await strapi.entityService.findMany('api::learning-material.learning-material', {
-      filters: { uploadedBy: { id: teacherId } },
-      populate: ['classe', 'file'],
-    }) as any[];
-    
-    const grouped = new Map<string, any>();
+    const lmService = strapi.service('api::learning-material.learning-material') as any;
+    const populate = ['classe', 'targetClasses', 'subject', 'uploadedBy', 'teacher', 'file'];
 
-    for (const mat of materials) {
-      if (!grouped.has(mat.title)) {
-         grouped.set(mat.title, {
-            ...mat,
-            targetClasses: mat.classe ? [mat.classe] : [],
-            fileUrl: mat.file?.url || mat.fileUrl,
-            fileName: mat.file?.name,
-            fileSize: mat.file?.size ? mat.file.size * 1024 : 0,
-         });
-      } else {
-         if (mat.classe) grouped.get(mat.title).targetClasses.push(mat.classe);
-      }
-    }
-    return Array.from(grouped.values()).sort((a,b) => b.id - a.id);
+    // Fetch: (1) materials uploaded by this teacher, (2) materials uploaded by Admin on behalf of this teacher, (3) General school materials
+    const [uploadedMine, assignedToMe, generalMaterials] = await Promise.all([
+      (strapi.entityService.findMany as any)('api::learning-material.learning-material', {
+        filters: { uploadedBy: { id: teacherId } },
+        populate,
+        sort: [{ createdAt: 'desc' }],
+      }),
+      (strapi.entityService.findMany as any)('api::learning-material.learning-material', {
+        filters: { teacher: { id: teacherId } },
+        populate,
+        sort: [{ createdAt: 'desc' }],
+      }),
+      (strapi.entityService.findMany as any)('api::learning-material.learning-material', {
+        filters: { visibility: 'GENERAL' },
+        populate,
+        sort: [{ createdAt: 'desc' }],
+      }),
+    ]);
+
+    return lmService.deduplicateAndSerialize([
+      ...(uploadedMine || []),
+      ...(assignedToMe || []),
+      ...(generalMaterials || []),
+    ]);
   },
 
   async uploadTeacherMaterial(teacherId: number, body: any, files: any) {
-    const { title, description, classIds } = body;
-    let targetClasses: number[] = [];
-    if (classIds) {
-      if (Array.isArray(classIds)) targetClasses = classIds.map(Number);
-      else targetClasses = [Number(classIds)];
-    }
-
-    let fileId: number | null = null;
-    let fileUrl: string | null = null;
-    
-    if (files && files.file) {
-      const uploadedFile = await strapi.plugin('upload').service('upload').upload({
-        data: { fileInfo: { name: files.file.name } },
-        files: files.file,
-      });
-      if (uploadedFile && uploadedFile.length > 0) {
-        fileId = uploadedFile[0].id;
-        fileUrl = uploadedFile[0].url;
-      }
-    }
-
-    const createdRecordPayload = {
-      title,
-      description,
-      fileUrl,
-      file: fileId || null,
-      uploadedBy: teacherId
-    };
-
-    if (targetClasses.length === 0) {
-       return await strapi.entityService.create('api::learning-material.learning-material', {
-         data: createdRecordPayload
-       });
-    }
-
-    const createdMaterials = await Promise.all(targetClasses.map(classId => {
-       return strapi.entityService.create('api::learning-material.learning-material', {
-         data: { ...createdRecordPayload, classe: classId }
-       });
-    }));
-
-    return createdMaterials[0];
+    const user = await strapi.entityService.findOne('plugin::users-permissions.user', teacherId);
+    const lmService = strapi.service('api::learning-material.learning-material') as any;
+    return lmService.createMaterialFromMultipart(user, body, files);
   },
 
   async deleteTeacherMaterial(teacherId: number, materialId: number) {
-    const mat = await strapi.entityService.findOne('api::learning-material.learning-material', materialId, { populate: ['uploadedBy'] }) as any;
-    if (!mat || mat.uploadedBy?.id !== teacherId) return;
-
-    const relatedMats = await strapi.entityService.findMany('api::learning-material.learning-material', {
-       filters: { uploadedBy: { id: teacherId }, title: mat.title }
-    }) as any[];
-    
-    await Promise.all(relatedMats.map(r => strapi.entityService.delete('api::learning-material.learning-material', r.id)));
+    const user = await strapi.entityService.findOne('plugin::users-permissions.user', teacherId);
+    const lmService = strapi.service('api::learning-material.learning-material') as any;
+    return lmService.deleteMaterialSafe(user, materialId);
   },
 });
 

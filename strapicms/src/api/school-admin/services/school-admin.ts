@@ -550,18 +550,45 @@ export default () => ({
   // ─── Learning Materials ───────────────────────────────────────────
 
   async getAllMaterials() {
-    return strapi.entityService.findMany('api::learning-material.learning-material', {
-      populate: ['classe', 'subject', 'uploadedBy', 'file'],
-    });
+    const lmService = strapi.service('api::learning-material.learning-material') as any;
+    const raw = (await (strapi.entityService.findMany as any)('api::learning-material.learning-material', {
+      populate: ['classe', 'targetClasses', 'subject', 'uploadedBy', 'teacher', 'file'],
+      sort: [{ createdAt: 'desc' }],
+    })) as any[];
+    return lmService.deduplicateAndSerialize(raw);
   },
 
-  async createMaterial(data: any) {
-    const payload = {
-      ...data,
-      classe: data.classe?.id || data.classe,
-      subject: data.subject?.id || data.subject,
+  async createMaterial(data: any, user?: any) {
+    const lmService = strapi.service('api::learning-material.learning-material') as any;
+    const classIds = Array.isArray(data.classIds)
+      ? data.classIds.map(Number).filter((n: number) => n > 0)
+      : data.classe
+        ? [Number(data.classe?.id || data.classe)]
+        : [];
+    const visibility = data.visibility === 'GENERAL' ? 'GENERAL' : classIds.length > 0 ? 'CLASS_SPECIFIC' : 'GENERAL';
+    const payload: any = {
+      title: data.title,
+      description: data.description || '',
+      category: data.category || 'COURSE_NOTES',
+      visibility,
+      fileUrl: data.fileUrl || null,
+      fileName: data.fileName || null,
+      fileSize: data.fileSize ? String(data.fileSize) : '0',
+      fileType: data.fileType || null,
+      pageCount: data.pageCount ? Number(data.pageCount) : null,
+      classe: visibility === 'GENERAL' ? null : (classIds[0] || null),
+      targetClasses: visibility === 'GENERAL' ? [] : classIds,
+      subject: data.subject?.id || data.subjectId || data.subject || null,
+      uploadedBy: user?.id || data.uploadedBy?.id || data.uploadedBy || null,
+      teacher: visibility === 'GENERAL' ? null : (data.teacherId || data.teacher?.id || data.teacher || null),
+      uploadedByAdminOnBehalf: Boolean(visibility !== 'GENERAL' && (data.teacherId || data.teacher)),
+      isActive: true,
     };
-    return strapi.entityService.create('api::learning-material.learning-material', { data: payload });
+    const created = await (strapi.entityService.create as any)('api::learning-material.learning-material', {
+      data: payload,
+      populate: ['classe', 'targetClasses', 'subject', 'uploadedBy', 'teacher', 'file'],
+    });
+    return lmService.serializeMaterial(created);
   },
 
   async deleteMaterial(id: number) {
@@ -569,13 +596,70 @@ export default () => ({
   },
 
   async getMaterialAnalytics() {
-    const classes = await strapi.entityService.findMany('api::school-class.school-class') as any[];
-    const materials = await strapi.entityService.findMany('api::learning-material.learning-material', { populate: ['classe'] }) as any[];
-    
-    return classes.map(c => {
-      const count = materials.filter(m => m.classe?.id === c.id).length;
-      return { className: c.name, downloads: count };
+    const lmService = strapi.service('api::learning-material.learning-material') as any;
+    const [classes, rawMaterials] = await Promise.all([
+      strapi.entityService.findMany('api::school-class.school-class', {
+        sort: [{ name: 'asc' }],
+      }) as Promise<any[]>,
+      (strapi.entityService.findMany as any)('api::learning-material.learning-material', {
+        populate: ['classe', 'targetClasses', 'subject', 'uploadedBy', 'teacher', 'file'],
+      }) as Promise<any[]>,
+    ]);
+
+    const materials = lmService.deduplicateAndSerialize(rawMaterials);
+
+    let generalCount = 0;
+    let classSpecificCount = 0;
+    let teacherUploadsCount = 0;
+    let adminOnBehalfCount = 0;
+    let totalDownloads = 0;
+    let totalStorageBytes = 0;
+    const teacherIds = new Set<number>();
+
+    for (const m of materials) {
+      if (m.visibility === 'GENERAL') generalCount++;
+      else classSpecificCount++;
+
+      if (m.uploadedBy?.schoolRole === 'TEACHER') {
+        teacherUploadsCount++;
+        if (m.uploadedBy.id) teacherIds.add(m.uploadedBy.id);
+      }
+      if (m.uploadedByAdminOnBehalf) {
+        adminOnBehalfCount++;
+        if (m.teacher?.id) teacherIds.add(m.teacher.id);
+      } else if (m.teacher?.id) {
+        teacherIds.add(m.teacher.id);
+      }
+
+      totalDownloads += Number(m.downloadCount || 0);
+      totalStorageBytes += Number(m.fileSize || 0);
+    }
+
+    const byClass = (classes || []).map((c: any) => {
+      const matched = materials.filter((m: any) =>
+        (m.targetClasses || []).some((tc: any) => Number(tc.id) === Number(c.id))
+      );
+      return {
+        classId: c.id,
+        className: c.name,
+        grade: c.grade || null,
+        materialCount: matched.length,
+        downloads: matched.reduce((sum: number, m: any) => sum + Number(m.downloadCount || 0), 0),
+        totalBytes: matched.reduce((sum: number, m: any) => sum + Number(m.fileSize || 0), 0),
+      };
     });
+
+    return {
+      totalMaterials: materials.length,
+      generalCount,
+      classSpecificCount,
+      teacherUploadsCount,
+      adminOnBehalfCount,
+      totalDownloads,
+      totalStorageBytes,
+      activeTeachersCount: teacherIds.size,
+      byClass,
+    };
   },
 
   // ─── Timetable & Scheduling Management ──────────────────────────────

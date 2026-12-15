@@ -15,6 +15,7 @@ export default function AdminLayout({
     { name: 'Gestion des sujets', href: '/admin/subjects' },
     { name: 'Gestion des examens', href: '/admin/exams' },
     { name: 'Matériel pédagogique', href: '/admin/materials' },
+    { name: 'Archives Privées Admin', href: '/admin/private-files' },
     { name: 'Gestion des résultats', href: '/admin/results' },
     { name: 'Gestion des présences', href: '/admin/attendance' },
     { name: 'Affectation enseignants', href: '/admin/assign-teacher' },

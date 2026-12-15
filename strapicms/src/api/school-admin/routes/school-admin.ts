@@ -36,6 +36,8 @@ export default {
     // Learning Materials
     { method: 'GET',    path: '/admin/materials',                  handler: 'school-admin.getAllMaterials' },
     { method: 'POST',   path: '/admin/materials',                  handler: 'school-admin.createMaterial' },
+    { method: 'POST',   path: '/admin/materials/upload',           handler: 'school-admin.uploadMaterial' },
+    { method: 'PUT',    path: '/admin/materials/:id',              handler: 'school-admin.updateMaterial' },
     { method: 'DELETE', path: '/admin/materials/:id',              handler: 'school-admin.deleteMaterial' },
     { method: 'GET',    path: '/admin/materials/analytics',        handler: 'school-admin.getMaterialAnalytics' },
 

@@ -160,27 +160,50 @@ export default {
 
   async getTeacherMaterials(ctx: any) {
     const user = ctx.state.user;
+    if (!user || user.schoolRole !== 'TEACHER') return ctx.forbidden('TEACHER role required');
     ctx.body = await strapi.service('api::school-teacher.school-teacher').getTeacherMaterials(user.id);
   },
 
   async getMyClassesForMaterials(ctx: any) {
     const user = ctx.state.user;
+    if (!user || user.schoolRole !== 'TEACHER') return ctx.forbidden('TEACHER role required');
     ctx.body = await strapi.service('api::school-teacher.school-teacher').getClassesByTeacher(user.id);
   },
 
   async uploadTeacherMaterial(ctx: any) {
     const user = ctx.state.user;
-    ctx.body = await strapi.service('api::school-teacher.school-teacher').uploadTeacherMaterial(
-      user.id, 
-      ctx.request.body, 
-      ctx.request.files
-    );
+    if (!user || user.schoolRole !== 'TEACHER') return ctx.forbidden('TEACHER role required');
+    try {
+      const lmService = strapi.service('api::learning-material.learning-material') as any;
+      ctx.body = await lmService.createMaterialFromMultipart(user, ctx.request.body || {}, ctx.request.files);
+    } catch (err: any) {
+      ctx.status = err.status || 400;
+      ctx.body = { error: { message: err.message } };
+    }
+  },
+
+  async updateTeacherMaterial(ctx: any) {
+    const user = ctx.state.user;
+    if (!user || user.schoolRole !== 'TEACHER') return ctx.forbidden('TEACHER role required');
+    try {
+      const lmService = strapi.service('api::learning-material.learning-material') as any;
+      ctx.body = await lmService.updateMaterialMetadata(user, Number(ctx.params.id), ctx.request.body || {});
+    } catch (err: any) {
+      ctx.status = err.status || 400;
+      ctx.body = { error: { message: err.message } };
+    }
   },
 
   async deleteTeacherMaterial(ctx: any) {
     const user = ctx.state.user;
-    await strapi.service('api::school-teacher.school-teacher').deleteTeacherMaterial(user.id, Number(ctx.params.id));
-    ctx.body = { message: 'Deleted' };
+    if (!user || user.schoolRole !== 'TEACHER') return ctx.forbidden('TEACHER role required');
+    try {
+      const lmService = strapi.service('api::learning-material.learning-material') as any;
+      ctx.body = await lmService.deleteMaterialSafe(user, Number(ctx.params.id));
+    } catch (err: any) {
+      ctx.status = err.status || 400;
+      ctx.body = { error: { message: err.message } };
+    }
   },
 
   async getStudentTranscriptsList(ctx: any) {

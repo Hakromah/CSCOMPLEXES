@@ -1,265 +1,472 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 'use client';
 
-import { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Download, FileText, Archive, Loader2, Eye, FileImage, FileType, Calendar, Layers
+  BookOpen,
+  Calendar,
+  Download,
+  Eye,
+  FileText,
+  FolderOpen,
+  Globe,
+  GraduationCap,
+  Loader2,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  X,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import api from '@/lib/api';
-import { Card } from '@/components/ui/card';
+import type { LearningMaterial } from '@/types/school';
+import {
+  MATERIAL_CATEGORIES_FR,
+  formatFileSize,
+  getCategoryLabelFr,
+  getFileKind,
+  getFileKindBadge,
+  triggerMaterialDownload,
+} from '@/lib/material-upload';
+import MaterialPreviewDialog from '@/components/materials/MaterialPreviewDialog';
+
 import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue
+  SelectValue,
 } from '@/components/ui/select';
-import { Badge } from '@/components/ui/badge';
-import { motion, AnimatePresence } from 'framer-motion';
-import { toast } from 'sonner';
 
 export default function StudentMaterialsPage() {
   const [classes, setClasses] = useState<any[]>([]);
-  const [materials, setMaterials] = useState<any[]>([]);
-  const [selectedClassId, setSelectedClassId] = useState<string>("");
+  const [materials, setMaterials] = useState<LearningMaterial[]>([]);
   const [loading, setLoading] = useState(true);
-  const [fetchingMaterials, setFetchingMaterials] = useState(false);
 
-  // 1. Initial Load: Fetch the list of classes the student is enrolled in
-  useEffect(() => {
-    const fetchEnrolledClasses = async () => {
-      try {
-        // Use the existing student classes endpoint
-        const res = await api.get('/student/classes');
-        setClasses(res.data || []);
-      } catch (err) {
-        console.error("Echec de connexion", err);
-        toast.error("Impossible de se connecter aux serveurs");
-      } finally {
-        setLoading(false);
-      }
-    };
+  // Filters
+  const [activeTab, setActiveTab] = useState<'all' | 'classes' | 'general'>('all');
+  const [selectedClassId, setSelectedClassId] = useState<string>('ALL');
+  const [subjectFilter, setSubjectFilter] = useState<string>('ALL');
+  const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [previewMaterial, setPreviewMaterial] = useState<LearningMaterial | null>(null);
 
-    fetchEnrolledClasses();
+  const loadAll = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [classesRes, matRes] = await Promise.all([
+        api.get('/student/classes').catch(() => ({ data: [] })),
+        api.get('/student/materials'),
+      ]);
+      setClasses(Array.isArray(classesRes.data) ? classesRes.data : []);
+      setMaterials(Array.isArray(matRes.data) ? matRes.data : []);
+    } catch (err) {
+      console.error(err);
+      toast.error('Impossible de charger vos ressources pédagogiques.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  // 2. Selection Change: Fetch materials for the specific class ID
-  const handleClassChange = async (classId: string) => {
-    setFetchingMaterials(true);
-    setSelectedClassId(classId);
-    try {
-      // Fetch materials for a specific class ID explicitly via Strapi
-      const res = await api.get(`/student/materials/${classId}`);
-      setMaterials(res.data);
-    } catch (error: any) {
-      console.error("Echec de connexion", error);
-      toast.error("Impossible de se connecter aux serveurs");
-      setMaterials([]);
-    } finally {
-      setFetchingMaterials(false);
-    }
-  };
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
 
-  // Helper: Professional File Size Formatting
-  const formatBytes = (bytes: number | null | undefined) => {
-    if (!bytes || bytes === 0) return '0 Bytes';
-    const k = 1024;
-    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-  };
-
-  // Helper: Determine Icon by File Extension
-  const getFileIcon = (url: string) => {
-    if (!url) return <FileType size={32} />;
-    const ext = url.split('.').pop()?.toLowerCase();
-    if (['jpg', 'jpeg', 'png', 'webp'].includes(ext || '')) return <FileImage size={32} />;
-    if (ext === 'pdf') return <FileText size={32} />;
-    return <FileType size={32} />;
-  };
-
-  if (loading) return (
-    <div className="h-screen flex items-center justify-center bg-[#F8FAFC]">
-      <Loader2 className="animate-spin text-indigo-600" size={40} />
-    </div>
+  const classMaterials = useMemo(
+    () => materials.filter((m) => m.visibility !== 'GENERAL'),
+    [materials]
   );
 
-  const getFullUrl = (url: string) => {
-    if (!url) return '';
-    if (url.startsWith('http')) return url;
-    const baseUrl = process.env.NEXT_PUBLIC_STRAPI_URL || 'http://192.168.1.137:1338';
-    return `${baseUrl}${url}`;
+  const generalMaterials = useMemo(
+    () => materials.filter((m) => m.visibility === 'GENERAL'),
+    [materials]
+  );
+
+  const availableSubjects = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const m of materials) {
+      if (m.subject?.id && m.subject?.name) map.set(m.subject.id, m.subject.name);
+    }
+    return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
+  }, [materials]);
+
+  const filteredMaterials = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return materials.filter((m) => {
+      if (activeTab === 'general' && m.visibility !== 'GENERAL') return false;
+      if (activeTab === 'classes' && m.visibility === 'GENERAL') return false;
+
+      if (selectedClassId !== 'ALL' && m.visibility !== 'GENERAL') {
+        const clsList = m.targetClasses || (m.classe ? [m.classe] : []);
+        if (!clsList.some((c) => String(c.id) === selectedClassId)) return false;
+      }
+
+      if (subjectFilter !== 'ALL' && String(m.subject?.id || '') !== subjectFilter) return false;
+      if (categoryFilter !== 'ALL' && m.category !== categoryFilter) return false;
+
+      if (q) {
+        const hay = [
+          m.title,
+          m.description,
+          m.fileName,
+          m.teacher?.name,
+          m.uploadedBy?.name,
+          m.subject?.name,
+          ...(m.targetClasses || []).map((c) => c.name),
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [materials, activeTab, selectedClassId, subjectFilter, categoryFilter, searchQuery]);
+
+  const hasFilters =
+    searchQuery.trim() !== '' ||
+    selectedClassId !== 'ALL' ||
+    subjectFilter !== 'ALL' ||
+    categoryFilter !== 'ALL';
+
+  const resetFilters = () => {
+    setSearchQuery('');
+    setSelectedClassId('ALL');
+    setSubjectFilter('ALL');
+    setCategoryFilter('ALL');
   };
 
-  const handleDownload = async (mat: any) => {
-    if (!mat.fileUrl) return;
-    const tid = toast.loading("Préparation du téléchargement...");
-
+  const handleDownload = async (mat: LearningMaterial) => {
+    const tid = toast.loading('Préparation du téléchargement...');
     try {
-      const fullUrl = getFullUrl(mat.fileUrl);
-      // 1. Fetch the file data directly
-      const response = await fetch(fullUrl);
-      if (!response.ok) throw new Error('La réponse du serveur n\'était pas valide');
-
-      const blob = await response.blob();
-
-      // 2. Create a temporary local URL for the file blob
-      const url = window.URL.createObjectURL(blob);
-
-      // 3. Create a hidden link and click it
-      const link = document.createElement('a');
-      link.href = url;
-
-      // Use the clean filename from your database, or reliably extract the filename from the URL to preserve things like .docx
-      const extractedName = mat.fileUrl ? mat.fileUrl.split('/').pop() : 'document.pdf';
-      const fileName = mat.fileName || extractedName;
-      link.setAttribute('download', fileName);
-
-      document.body.appendChild(link);
-      link.click();
-
-      // 4. Cleanup
-      link.parentNode?.removeChild(link);
-      window.URL.revokeObjectURL(url);
-      toast.success("Connexion interrompue,Téléchargement lancé", { id: tid });
-    } catch (err) {
-      console.error("Echec de connexion:", err);
-      // Fallback: just open the URL in a new tab if fetch fails
-      const fullUrl = getFullUrl(mat.fileUrl);
-      window.open(fullUrl, '_blank');
-      toast.dismiss(tid);
+      const { downloadCount } = await triggerMaterialDownload(mat);
+      if (typeof downloadCount === 'number') {
+        setMaterials((prev) =>
+          prev.map((m) => (m.id === mat.id ? { ...m, downloadCount } : m))
+        );
+      }
+      toast.success('Téléchargement lancé !', { id: tid });
+    } catch {
+      toast.error('Impossible de télécharger ce document.', { id: tid });
     }
   };
 
-
   return (
-    <div className="md:min-h-screen bg-[#F8FAFC] p-6 lg:p-10 space-y-10">
-      {/* Header Section */}
-      <header className="md:max-w-6xl mx-auto flex flex-col md:flex-row justify-between md:items-end gap-6">
-        <div className="space-y-2">
-          <div className="flex items-center gap-2 text-indigo-600 font-black text-[10px] uppercase tracking-[0.4em]">
-            <Archive size={14} /> Répertoire des connaissances
+    <div className="min-h-screen bg-slate-50/60 dark:bg-slate-950 p-4 sm:p-6 lg:p-8 space-y-6">
+      {/* Header Banner */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <div className="w-13 h-13 rounded-2xl bg-gradient-to-tr from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-lg shadow-indigo-500/20 p-3 shrink-0">
+              <BookOpen className="w-7 h-7" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+                  Matériel Pédagogique
+                </h1>
+                <Badge className="bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold">
+                  Bibliothèque Élève
+                </Badge>
+              </div>
+              <p className="text-xs text-slate-500 mt-1">
+                Retrouvez tous les cours, manuels et exercices publiés par vos enseignants ainsi que les ressources générales de l’établissement.
+              </p>
+            </div>
           </div>
-          <h1 className="text-[clamp(1.2rem,2.5vw+1rem,3rem)] font-black text-slate-900 tracking-tighter sm:text-7xl italic uppercase">
-            Ressources <span className="text-indigo-600">pédagogiques.</span>
-          </h1>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={loadAll}
+            disabled={loading}
+            className="h-10 rounded-xl text-xs font-bold gap-1.5 self-start md:self-auto cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            Actualiser
+          </Button>
         </div>
 
-        <Select onValueChange={handleClassChange}>
-          <SelectTrigger className="w-72 h-16 rounded-4xl bg-white border border-slate-100 md:hover:border-primary shadow-xl font-black italic uppercase text-xs px-8 ring-offset-indigo-600 focus:ring-indigo-600 transition-all duration-500">
-            <SelectValue placeholder="CHOISIR LE GROUPE DE SUJETS" />
-          </SelectTrigger>
-          <SelectContent className="rounded-2xl border-none shadow-2xl">
-            {classes.length > 0 ? (
-              classes.map((c) => (
-                <SelectItem key={c.id} value={String(c.id)} className="font-bold p-3 cursor-pointer">
-                  {c.name}
-                </SelectItem>
-              ))
-            ) : (
-              <div className="p-4 text-xs font-bold text-slate-400 uppercase italic text-center">
-                Aucune classe inscrite trouvée
-              </div>
-            )}
-          </SelectContent>
-        </Select>
-      </header>
-
-      {/* Materials Display Area */}
-      <main className="max-w-6xl mx-auto">
-        {fetchingMaterials ? (
-          <div className="h-64 flex flex-col items-center justify-center gap-4">
-            <Loader2 className="animate-spin text-indigo-300" size={40} />
-            <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 italic">Accès aux archives...</p>
+        {/* 3-Card KPI Strip */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-6 pt-6 border-t border-slate-100">
+          <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100">
+            <div className="flex items-center justify-between text-xs text-slate-500">
+              <span className="font-semibold">Total Disponible</span>
+              <FolderOpen className="w-4 h-4 text-indigo-500" />
+            </div>
+            <div className="text-2xl font-black text-slate-900 mt-1">{materials.length}</div>
+            <div className="text-[11px] text-indigo-600 font-bold mt-0.5">
+              Tous supports confondus
+            </div>
           </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            <AnimatePresence mode="popLayout">
-              {materials.length === 0 && selectedClassId && (
-                <motion.div
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  className="col-span-full h-96 flex flex-col items-center justify-center bg-white rounded-[4rem] border-2 border-dashed border-slate-100 md:hover:border-primary duration-500 transition-colors italic font-black text-slate-200 uppercase tracking-tighter text-4xl"
-                >
-                  Aucune ressource pédagogique trouvée
-                </motion.div>
-              )}
 
-              {materials.map((mat) => (
-                <motion.div
-                  key={mat.id}
-                  layout
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.95 }}
-                >
-                  <Card className="rounded-2xl p-4.5 bg-white border border-slate-100 md:hover:border-primary shadow-sm hover:shadow-md transition-all duration-300 group relative overflow-hidden h-full flex flex-col justify-between">
-                    <div className="absolute top-0 left-0 w-1.5 h-full bg-blue-600/10 group-hover:bg-blue-600 transition-colors" />
+          <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100">
+            <div className="flex items-center justify-between text-xs text-slate-500">
+              <span className="font-semibold">Cours de mes classes</span>
+              <GraduationCap className="w-4 h-4 text-blue-500" />
+            </div>
+            <div className="text-2xl font-black text-slate-900 mt-1">{classMaterials.length}</div>
+            <div className="text-[11px] text-blue-600 font-bold mt-0.5">
+              {classes.length} classe{classes.length > 1 ? 's' : ''} inscrite{classes.length > 1 ? 's' : ''}
+            </div>
+          </div>
 
-                    <div className="pl-1.5">
-                      <div className="flex justify-between items-center mb-3">
-                        <div className="bg-blue-50 p-2.5 rounded-xl text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-all shadow-inner">
-                          {getFileIcon(mat.fileUrl)}
-                        </div>
-                        <div className="flex flex-col items-end">
-                          <span className="text-[9px] font-black text-blue-500 uppercase italic flex items-center gap-1">
-                            <Layers size={10} /> {formatBytes(mat.fileSize)}
-                          </span>
-                          <span className="text-[9px] font-bold text-slate-350 uppercase mt-0.5">
-                            {new Date(mat.createdAt).toLocaleDateString()}
-                          </span>
-                        </div>
-                      </div>
+          <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100">
+            <div className="flex items-center justify-between text-xs text-slate-500">
+              <span className="font-semibold">Bibliothèque Générale</span>
+              <Globe className="w-4 h-4 text-emerald-500" />
+            </div>
+            <div className="text-2xl font-black text-slate-900 mt-1">{generalMaterials.length}</div>
+            <div className="text-[11px] text-emerald-600 font-bold mt-0.5">
+              Documents officiels pour toute l’école
+            </div>
+          </div>
+        </div>
+      </div>
 
-                      <div className="space-y-1">
-                        <h3 className="text-sm font-black italic uppercase tracking-tight text-slate-900 group-hover:text-blue-600 transition-colors truncate">
-                          {mat.title}
-                        </h3>
-                        <p className="text-slate-400 font-bold text-[11px] leading-snug italic line-clamp-2">
-                          {mat.description || "Ressource pédagogique officielle."}
-                        </p>
-                      </div>
+      {/* Scope Tabs */}
+      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)} className="space-y-4">
+        <TabsList className="bg-slate-200/70 p-1 rounded-2xl border border-slate-200 h-auto flex-wrap justify-start">
+          <TabsTrigger value="all" className="rounded-xl text-xs font-bold gap-1.5 px-4 py-2 data-[state=active]:bg-white cursor-pointer">
+            <FolderOpen className="w-3.5 h-3.5 text-indigo-600" />
+            Tout afficher ({materials.length})
+          </TabsTrigger>
+          <TabsTrigger value="classes" className="rounded-xl text-xs font-bold gap-1.5 px-4 py-2 data-[state=active]:bg-white cursor-pointer">
+            <GraduationCap className="w-3.5 h-3.5 text-blue-600" />
+            Mes classes ({classMaterials.length})
+          </TabsTrigger>
+          <TabsTrigger value="general" className="rounded-xl text-xs font-bold gap-1.5 px-4 py-2 data-[state=active]:bg-white cursor-pointer">
+            <Globe className="w-3.5 h-3.5 text-emerald-600" />
+            Ressources générales ({generalMaterials.length})
+          </TabsTrigger>
+        </TabsList>
 
-                      <div className="text-[10px] font-bold text-slate-400 flex items-center gap-2 mt-2.5 mb-4">
-                        <span>Prof: {mat.uploadedBy?.name || "Enseignant"}</span>
-                      </div>
-
-                      <div className="flex gap-2">
-                        <Button
-                          variant="outline"
-                          onClick={() => {
-                            if (!mat.fileUrl) {
-                              toast.error("L'URL du fichier est manquante pour ce matériel.");
-                              return;
-                            }
-                            const isPdf = mat.fileType?.includes('pdf') || mat.fileName?.toLowerCase().endsWith('.pdf');
-                            let previewUrl = mat.fileUrl.replace('/upload/', '/upload/f_auto/');
-                            if (isPdf && !previewUrl.toLowerCase().endsWith('.pdf')) {
-                              previewUrl += '.pdf';
-                            }
-                            window.open(getFullUrl(previewUrl), "_blank", 'noopener,noreferrer');
-                          }}
-                          className="flex-1 h-8 rounded-lg border-slate-100 text-slate-700 font-bold text-[9px] uppercase hover:bg-slate-50 transition-all"
-                        >
-                          <Eye size={12} className="mr-1" /> Aperçu
-                        </Button>
-
-                        <Button
-                          onClick={() => handleDownload(mat)}
-                          className="flex-1 h-8 rounded-lg bg-rose-600 text-white font-bold text-[9px] uppercase hover:bg-rose-700 transition-all shadow-sm"
-                        >
-                          <Download size={12} className="mr-1" /> Obtenir
-                        </Button>
-                      </div>
-                    </div>
-                  </Card>
-                </motion.div>
-              ))}
-            </AnimatePresence>
+        {/* Class Chips (if enrolled in multiple classes and not in general-only tab) */}
+        {activeTab !== 'general' && classes.length > 1 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setSelectedClassId('ALL')}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                selectedClassId === 'ALL'
+                  ? 'bg-slate-900 text-white border-slate-900'
+                  : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300'
+              }`}
+            >
+              Toutes mes classes
+            </button>
+            {classes.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => setSelectedClassId(String(c.id))}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                  selectedClassId === String(c.id)
+                    ? 'bg-indigo-600 text-white border-indigo-600'
+                    : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300'
+                }`}
+              >
+                {c.name}
+              </button>
+            ))}
           </div>
         )}
-      </main>
+
+        {/* Search & Filters */}
+        <Card className="rounded-2xl border border-slate-200 shadow-xs">
+          <CardContent className="p-4 flex flex-col md:flex-row gap-3 items-stretch md:items-center">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Rechercher un cours, un manuel, un enseignant ou une matière..."
+                className="pl-10 h-10 rounded-xl bg-slate-50/70 border-slate-200 text-xs"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <Select value={subjectFilter} onValueChange={setSubjectFilter}>
+                <SelectTrigger className="h-10 rounded-xl text-xs font-semibold min-w-[160px]">
+                  <SelectValue placeholder="Toutes matières" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">Toutes matières</SelectItem>
+                  {availableSubjects.map((s) => (
+                    <SelectItem key={s.id} value={String(s.id)}>
+                      {s.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+                <SelectTrigger className="h-10 rounded-xl text-xs font-semibold min-w-[165px]">
+                  <SelectValue placeholder="Toutes catégories" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">Toutes catégories</SelectItem>
+                  {MATERIAL_CATEGORIES_FR.map((c) => (
+                    <SelectItem key={c.value} value={c.value}>
+                      {c.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {hasFilters && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={resetFilters}
+                className="h-10 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 gap-1 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" /> Effacer
+              </Button>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Grid of Resources */}
+        {loading ? (
+          <div className="py-24 flex flex-col items-center justify-center gap-3 bg-white rounded-3xl border border-slate-200">
+            <Loader2 className="w-9 h-9 animate-spin text-indigo-600" />
+            <p className="text-xs font-semibold text-slate-500">Chargement de la bibliothèque...</p>
+          </div>
+        ) : filteredMaterials.length === 0 ? (
+          <div className="py-20 px-6 flex flex-col items-center justify-center text-center bg-white rounded-3xl border-2 border-dashed border-slate-200 space-y-2">
+            <FileText className="w-12 h-12 text-slate-300" />
+            <h3 className="text-base font-bold text-slate-900">Aucune ressource disponible</h3>
+            <p className="text-xs text-slate-500 max-w-md">
+              {hasFilters
+                ? 'Essayez de modifier vos filtres de recherche.'
+                : 'Les cours et documents publiés par vos professeurs et l’administration apparaîtront automatiquement ici.'}
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            {filteredMaterials.map((mat) => {
+              const kind = getFileKind(mat.fileName || mat.fileUrl, mat.fileType);
+              const badge = getFileKindBadge(kind);
+              const isGeneral = mat.visibility === 'GENERAL';
+              const clsList = mat.targetClasses || (mat.classe ? [mat.classe] : []);
+
+              return (
+                <Card
+                  key={mat.id}
+                  className="rounded-2xl border border-slate-200 hover:border-indigo-300 shadow-xs hover:shadow-md transition-all flex flex-col justify-between bg-white"
+                >
+                  <CardContent className="p-5 space-y-3.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge className={`${badge.bg} ${badge.text} border ${badge.border} text-[10px] font-bold`}>
+                          {badge.label}
+                        </Badge>
+                        {isGeneral ? (
+                          <Badge className="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold gap-1">
+                            <Globe className="w-3 h-3" /> Général
+                          </Badge>
+                        ) : (
+                          clsList.slice(0, 2).map((c) => (
+                            <Badge key={c.id} className="bg-indigo-50 text-indigo-700 border border-indigo-200/70 text-[10px] font-bold">
+                              {c.name}
+                            </Badge>
+                          ))
+                        )}
+                      </div>
+                      <span className="text-[11px] font-bold text-slate-500 shrink-0">
+                        {formatFileSize(mat.fileSize)}
+                      </span>
+                    </div>
+
+                    <div>
+                      <h3
+                        onClick={() => setPreviewMaterial(mat)}
+                        className="font-bold text-sm text-slate-900 hover:text-indigo-600 cursor-pointer line-clamp-2"
+                      >
+                        {mat.title}
+                      </h3>
+                      {mat.description && (
+                        <p className="text-xs text-slate-500 mt-1 line-clamp-2">{mat.description}</p>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge variant="outline" className="text-[10px] font-semibold">
+                        {getCategoryLabelFr(mat.category)}
+                      </Badge>
+                      {mat.subject && (
+                        <Badge className="bg-blue-50 text-blue-700 border-none text-[10px] font-semibold">
+                          {mat.subject.name}
+                        </Badge>
+                      )}
+                      {mat.pageCount ? (
+                        <Badge variant="secondary" className="text-[10px] font-semibold">
+                          {mat.pageCount} pages
+                        </Badge>
+                      ) : null}
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 pt-2 border-t border-slate-100">
+                      <span className="truncate font-medium">
+                        {mat.teacher
+                          ? `Prof. ${mat.teacher.name}`
+                          : mat.uploadedBy?.name || 'Administration'}
+                      </span>
+                      <span className="inline-flex items-center gap-1 shrink-0">
+                        <Calendar className="w-3 h-3" />
+                        {new Date(mat.createdAt).toLocaleDateString('fr-FR')}
+                      </span>
+                    </div>
+
+                    {mat.uploadedByAdminOnBehalf && (
+                      <div className="flex items-center gap-1.5 text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1">
+                        <ShieldCheck className="w-3 h-3 shrink-0" />
+                        Publié via l’administration pour l’enseignant
+                      </div>
+                    )}
+
+                    <div className="flex gap-2 pt-1">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setPreviewMaterial(mat)}
+                        className="flex-1 h-9 rounded-xl text-xs font-bold gap-1.5 cursor-pointer"
+                      >
+                        <Eye className="w-3.5 h-3.5" /> Aperçu
+                      </Button>
+                      <Button
+                        size="sm"
+                        onClick={() => handleDownload(mat)}
+                        className="flex-1 h-9 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold gap-1.5 cursor-pointer"
+                      >
+                        <Download className="w-3.5 h-3.5" /> Télécharger
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        )}
+      </Tabs>
+
+      <MaterialPreviewDialog
+        material={previewMaterial}
+        open={Boolean(previewMaterial)}
+        onOpenChange={(open) => !open && setPreviewMaterial(null)}
+        onDownloadCountUpdate={(id, count) => {
+          setMaterials((prev) =>
+            prev.map((m) => (m.id === id ? { ...m, downloadCount: count } : m))
+          );
+        }}
+      />
     </div>
   );
 }

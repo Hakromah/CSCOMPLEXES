@@ -1,7 +1,11 @@
 import type { Core } from '@strapi/strapi';
 
 const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Plugin => ({
-
+  upload: {
+    config: {
+      sizeLimit: 512 * 1024 * 1024, // 512 MB for large 100+ page school textbooks & PDFs
+    },
+  },
 });
 
 export default config;

@@ -63,8 +63,15 @@ export default {
     ctx.body = await strapi.service('api::school-student.school-student').getDashboardStats(user.id);
   },
 
+  async getAllMaterials(ctx: any) {
+    const user = ctx.state.user;
+    if (!user) return ctx.unauthorized('Authentication required');
+    ctx.body = await strapi.service('api::school-student.school-student').getAllStudentMaterials(user.id);
+  },
+
   async getMaterialsByClass(ctx: any) {
     const user = ctx.state.user;
+    if (!user) return ctx.unauthorized('Authentication required');
     const classId = Number(ctx.params.classId);
     ctx.body = await strapi.service('api::school-student.school-student').getMaterialsByClass(user.id, classId);
   },

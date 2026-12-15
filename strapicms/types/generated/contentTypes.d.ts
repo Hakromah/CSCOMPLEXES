@@ -561,18 +561,39 @@ export interface ApiAcademicResourceAcademicResource
     draftAndPublish: true;
   };
   attributes: {
+    academicYear: Schema.Attribute.String;
+    category: Schema.Attribute.Enumeration<
+      [
+        'TEXTBOOK',
+        'SYLLABUS',
+        'STUDY_GUIDE',
+        'ADMISSION',
+        'REGULATION',
+        'FORM',
+        'BROCHURE',
+        'OTHER',
+      ]
+    > &
+      Schema.Attribute.DefaultTo<'STUDY_GUIDE'>;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
-    file: Schema.Attribute.Media<'files'>;
+    description: Schema.Attribute.Text;
+    file: Schema.Attribute.Media<'files' | 'images'>;
+    level: Schema.Attribute.Enumeration<
+      ['ALL_LEVELS', 'PRESCHOOL', 'ELEMENTARY', 'MIDDLE_SCHOOL', 'HIGH_SCHOOL']
+    > &
+      Schema.Attribute.DefaultTo<'ALL_LEVELS'>;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
       'api::academic-resource.academic-resource'
     > &
       Schema.Attribute.Private;
-    name: Schema.Attribute.String;
+    name: Schema.Attribute.String & Schema.Attribute.Required;
+    pageCount: Schema.Attribute.Integer;
     publishedAt: Schema.Attribute.DateTime;
+    sortOrder: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -753,6 +774,66 @@ export interface ApiAccountingLogAccountingLog
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+  };
+}
+
+export interface ApiAdminPrivateDocumentAdminPrivateDocument
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'admin_private_documents';
+  info: {
+    displayName: 'Admin Private Document';
+    pluralName: 'admin-private-documents';
+    singularName: 'admin-private-document';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    confidentiality: Schema.Attribute.Enumeration<
+      ['INTERNAL', 'CONFIDENTIAL', 'RESTRICTED']
+    > &
+      Schema.Attribute.DefaultTo<'CONFIDENTIAL'>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    description: Schema.Attribute.Text;
+    downloadCount: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
+    fileName: Schema.Attribute.String & Schema.Attribute.Required;
+    fileSize: Schema.Attribute.BigInteger & Schema.Attribute.DefaultTo<'0'>;
+    fileType: Schema.Attribute.String;
+    folder: Schema.Attribute.Enumeration<
+      [
+        'ADMINISTRATIVE',
+        'LEGAL_MINISTRY',
+        'FINANCE_BUDGET',
+        'HR_STAFF',
+        'CONFIDENTIAL_EXAMS',
+        'STUDENT_RECORDS',
+        'MEETINGS_REPORTS',
+        'CONTRACTS',
+        'OTHER',
+      ]
+    > &
+      Schema.Attribute.DefaultTo<'ADMINISTRATIVE'>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::admin-private-document.admin-private-document'
+    > &
+      Schema.Attribute.Private;
+    pageCount: Schema.Attribute.Integer;
+    publishedAt: Schema.Attribute.DateTime;
+    referenceCode: Schema.Attribute.String;
+    storedFileName: Schema.Attribute.String & Schema.Attribute.Required;
+    tags: Schema.Attribute.String;
+    title: Schema.Attribute.String & Schema.Attribute.Required;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    uploadedBy: Schema.Attribute.Relation<
+      'manyToOne',
+      'plugin::users-permissions.user'
+    >;
   };
 }
 
@@ -1593,6 +1674,19 @@ export interface ApiLearningMaterialLearningMaterial
     draftAndPublish: false;
   };
   attributes: {
+    category: Schema.Attribute.Enumeration<
+      [
+        'COURSE_NOTES',
+        'TEXTBOOK',
+        'EXERCISE',
+        'EXAM_PREP',
+        'SYLLABUS',
+        'ANNOUNCEMENT',
+        'ADMINISTRATIVE',
+        'OTHER',
+      ]
+    > &
+      Schema.Attribute.DefaultTo<'COURSE_NOTES'>;
     classe: Schema.Attribute.Relation<
       'manyToOne',
       'api::school-class.school-class'
@@ -1601,16 +1695,30 @@ export interface ApiLearningMaterialLearningMaterial
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
     description: Schema.Attribute.Text;
+    downloadCount: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
     file: Schema.Attribute.Media<'files' | 'images' | 'videos' | 'audios'>;
+    fileName: Schema.Attribute.String;
+    fileSize: Schema.Attribute.BigInteger & Schema.Attribute.DefaultTo<'0'>;
+    fileType: Schema.Attribute.String;
     fileUrl: Schema.Attribute.String;
+    isActive: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<true>;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
       'api::learning-material.learning-material'
     > &
       Schema.Attribute.Private;
+    pageCount: Schema.Attribute.Integer;
     publishedAt: Schema.Attribute.DateTime;
     subject: Schema.Attribute.Relation<'manyToOne', 'api::subject.subject'>;
+    targetClasses: Schema.Attribute.Relation<
+      'manyToMany',
+      'api::school-class.school-class'
+    >;
+    teacher: Schema.Attribute.Relation<
+      'manyToOne',
+      'plugin::users-permissions.user'
+    >;
     title: Schema.Attribute.String & Schema.Attribute.Required;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
@@ -1619,6 +1727,10 @@ export interface ApiLearningMaterialLearningMaterial
       'manyToOne',
       'plugin::users-permissions.user'
     >;
+    uploadedByAdminOnBehalf: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
+    visibility: Schema.Attribute.Enumeration<['GENERAL', 'CLASS_SPECIFIC']> &
+      Schema.Attribute.DefaultTo<'CLASS_SPECIFIC'>;
   };
 }
 
@@ -2176,8 +2288,13 @@ export interface ApiSchoolCalendarSchoolCalendar
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
-    file: Schema.Attribute.Media<'files'>;
+    description: Schema.Attribute.Text;
+    file: Schema.Attribute.Media<'files' | 'images'>;
     label: Schema.Attribute.String;
+    level: Schema.Attribute.Enumeration<
+      ['ALL_LEVELS', 'PRESCHOOL', 'ELEMENTARY', 'MIDDLE_SCHOOL', 'HIGH_SCHOOL']
+    > &
+      Schema.Attribute.DefaultTo<'ALL_LEVELS'>;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
@@ -2794,6 +2911,43 @@ export interface ApiSubjectSubject extends Struct.CollectionTypeSchema {
       Schema.Attribute.Private;
     name: Schema.Attribute.String & Schema.Attribute.Required;
     publishedAt: Schema.Attribute.DateTime;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiTeacherAssignmentTeacherAssignment
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'teacher_assignments';
+  info: {
+    displayName: 'Teacher Assignment';
+    pluralName: 'teacher-assignments';
+    singularName: 'teacher-assignment';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    classe: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::school-class.school-class'
+    >;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::teacher-assignment.teacher-assignment'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    subjects: Schema.Attribute.Relation<'manyToMany', 'api::subject.subject'>;
+    teacher: Schema.Attribute.Relation<
+      'manyToOne',
+      'plugin::users-permissions.user'
+    >;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -3698,6 +3852,7 @@ declare module '@strapi/strapi' {
       'api::academic-section.academic-section': ApiAcademicSectionAcademicSection;
       'api::academic-year.academic-year': ApiAcademicYearAcademicYear;
       'api::accounting-log.accounting-log': ApiAccountingLogAccountingLog;
+      'api::admin-private-document.admin-private-document': ApiAdminPrivateDocumentAdminPrivateDocument;
       'api::assessment-blueprint.assessment-blueprint': ApiAssessmentBlueprintAssessmentBlueprint;
       'api::assessment-category.assessment-category': ApiAssessmentCategoryAssessmentCategory;
       'api::attendance-record.attendance-record': ApiAttendanceRecordAttendanceRecord;
@@ -3744,6 +3899,7 @@ declare module '@strapi/strapi' {
       'api::student-life-section.student-life-section': ApiStudentLifeSectionStudentLifeSection;
       'api::student-payment.student-payment': ApiStudentPaymentStudentPayment;
       'api::subject.subject': ApiSubjectSubject;
+      'api::teacher-assignment.teacher-assignment': ApiTeacherAssignmentTeacherAssignment;
       'api::term.term': ApiTermTerm;
       'api::testimonial.testimonial': ApiTestimonialTestimonial;
       'api::time-slot.time-slot': ApiTimeSlotTimeSlot;

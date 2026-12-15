@@ -13,6 +13,7 @@ export default {
     { method: 'GET', path: '/student/timetables',                         handler: 'school-student.getMyTimetable' },
     { method: 'GET', path: '/student/exams',                              handler: 'school-student.getMyExams' },
     { method: 'GET', path: '/student/results',                            handler: 'school-student.getMyResults' },
+    { method: 'GET', path: '/student/materials',                          handler: 'school-student.getAllMaterials' },
     { method: 'GET', path: '/student/materials/:classId',                 handler: 'school-student.getMaterialsByClass' },
     { method: 'GET', path: '/student/academic/semester-transcript',       handler: 'school-student.getSemesterTranscript' },
     { method: 'GET', path: '/student/transcripts',                        handler: 'school-student.getStudentTranscriptsList' },

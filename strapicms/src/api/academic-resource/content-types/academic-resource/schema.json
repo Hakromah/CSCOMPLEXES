@@ -12,13 +12,53 @@
   "pluginOptions": {},
   "attributes": {
     "name": {
+      "type": "string",
+      "required": true
+    },
+    "description": {
+      "type": "text"
+    },
+    "category": {
+      "type": "enumeration",
+      "enum": [
+        "TEXTBOOK",
+        "SYLLABUS",
+        "STUDY_GUIDE",
+        "ADMISSION",
+        "REGULATION",
+        "FORM",
+        "BROCHURE",
+        "OTHER"
+      ],
+      "default": "STUDY_GUIDE"
+    },
+    "level": {
+      "type": "enumeration",
+      "enum": [
+        "ALL_LEVELS",
+        "PRESCHOOL",
+        "ELEMENTARY",
+        "MIDDLE_SCHOOL",
+        "HIGH_SCHOOL"
+      ],
+      "default": "ALL_LEVELS"
+    },
+    "academicYear": {
       "type": "string"
+    },
+    "pageCount": {
+      "type": "integer"
+    },
+    "sortOrder": {
+      "type": "integer",
+      "default": 0
     },
     "file": {
       "type": "media",
       "multiple": false,
       "allowedTypes": [
-        "files"
+        "files",
+        "images"
       ]
     }
   }

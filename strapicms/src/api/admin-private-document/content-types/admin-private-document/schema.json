@@ -1,0 +1,79 @@
+{
+  "kind": "collectionType",
+  "collectionName": "admin_private_documents",
+  "info": {
+    "singularName": "admin-private-document",
+    "pluralName": "admin-private-documents",
+    "displayName": "Admin Private Document"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "title": {
+      "type": "string",
+      "required": true
+    },
+    "description": {
+      "type": "text"
+    },
+    "folder": {
+      "type": "enumeration",
+      "enum": [
+        "ADMINISTRATIVE",
+        "LEGAL_MINISTRY",
+        "FINANCE_BUDGET",
+        "HR_STAFF",
+        "CONFIDENTIAL_EXAMS",
+        "STUDENT_RECORDS",
+        "MEETINGS_REPORTS",
+        "CONTRACTS",
+        "OTHER"
+      ],
+      "default": "ADMINISTRATIVE"
+    },
+    "confidentiality": {
+      "type": "enumeration",
+      "enum": [
+        "INTERNAL",
+        "CONFIDENTIAL",
+        "RESTRICTED"
+      ],
+      "default": "CONFIDENTIAL"
+    },
+    "referenceCode": {
+      "type": "string"
+    },
+    "tags": {
+      "type": "string"
+    },
+    "fileName": {
+      "type": "string",
+      "required": true
+    },
+    "storedFileName": {
+      "type": "string",
+      "required": true
+    },
+    "fileSize": {
+      "type": "biginteger",
+      "default": "0"
+    },
+    "fileType": {
+      "type": "string"
+    },
+    "pageCount": {
+      "type": "integer"
+    },
+    "downloadCount": {
+      "type": "integer",
+      "default": 0
+    },
+    "uploadedBy": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "plugin::users-permissions.user"
+    }
+  }
+}

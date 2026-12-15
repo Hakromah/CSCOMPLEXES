@@ -80,6 +80,7 @@ export function middleware(request: NextRequest) {
       '/admin/subjects',
       '/admin/exams',
       '/admin/materials',
+      '/admin/private-files',
       '/admin/assign-teacher',
       '/admin/assign-student',
       '/admin/timetable',

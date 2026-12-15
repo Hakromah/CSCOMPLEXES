@@ -532,13 +532,27 @@ export async function fetchAcademicSections(): Promise<AcademicSection[]> {
 export async function fetchAcademicResources(): Promise<AcademicResource[]> {
    try {
       const { data } = await strapi.get<StrapiListResponse<StrapiAcademicResource>>(
-         '/academic-resources?populate=file'
+         '/academic-resources?populate=file&sort[0]=sortOrder:asc&sort[1]=createdAt:desc&pagination[pageSize]=100'
       );
-      return data.data.map((item) => ({
-         id: item.id,
-         name: item.name,
-         fileUrl: mediaUrl(item.file),
-      }));
+      return data.data.map((item) => {
+         const f = Array.isArray(item.file) ? item.file[0] : item.file;
+         return {
+            id: item.id,
+            documentId: item.documentId,
+            name: item.name,
+            description: item.description ?? '',
+            category: item.category ?? 'STUDY_GUIDE',
+            level: item.level ?? 'ALL_LEVELS',
+            academicYear: item.academicYear ?? '',
+            pageCount: item.pageCount ?? null,
+            sortOrder: item.sortOrder ?? 0,
+            fileUrl: mediaUrl(item.file),
+            fileName: f?.name ?? item.name,
+            fileSize: f?.size ? Math.round(Number(f.size) * 1024) : 0,
+            fileMime: f?.mime ?? '',
+            createdAt: item.createdAt ?? '',
+         };
+      });
    } catch {
       return [];
    }
@@ -549,14 +563,24 @@ export async function fetchAcademicResources(): Promise<AcademicResource[]> {
 export async function fetchSchoolCalendars(): Promise<SchoolCalendar[]> {
    try {
       const { data } = await strapi.get<StrapiListResponse<StrapiSchoolCalendar>>(
-         '/school-calendars?populate=file&sort=createdAt:desc'
+         '/school-calendars?populate=file&sort=createdAt:desc&pagination[pageSize]=50'
       );
-      return data.data.map((item) => ({
-         id: item.id,
-         year: item.year ?? '',
-         label: item.label ?? 'School Calendar',
-         fileUrl: mediaUrl(item.file),
-      }));
+      return data.data.map((item) => {
+         const f = Array.isArray(item.file) ? item.file[0] : item.file;
+         return {
+            id: item.id,
+            documentId: item.documentId,
+            year: item.year ?? '',
+            label: item.label ?? 'Calendrier scolaire',
+            level: item.level ?? 'ALL_LEVELS',
+            description: item.description ?? '',
+            fileUrl: mediaUrl(item.file),
+            fileName: f?.name ?? item.label ?? 'Calendrier.pdf',
+            fileSize: f?.size ? Math.round(Number(f.size) * 1024) : 0,
+            fileMime: f?.mime ?? '',
+            createdAt: item.createdAt ?? '',
+         };
+      });
    } catch {
       return [];
    }

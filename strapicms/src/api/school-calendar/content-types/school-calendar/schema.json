@@ -18,11 +18,26 @@
     "label": {
       "type": "string"
     },
+    "level": {
+      "type": "enumeration",
+      "enum": [
+        "ALL_LEVELS",
+        "PRESCHOOL",
+        "ELEMENTARY",
+        "MIDDLE_SCHOOL",
+        "HIGH_SCHOOL"
+      ],
+      "default": "ALL_LEVELS"
+    },
+    "description": {
+      "type": "text"
+    },
     "file": {
       "type": "media",
       "multiple": false,
       "allowedTypes": [
-        "files"
+        "files",
+        "images"
       ]
     }
   }

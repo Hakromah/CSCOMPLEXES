@@ -18,17 +18,74 @@
     "description": {
       "type": "text"
     },
+    "category": {
+      "type": "enumeration",
+      "enum": [
+        "COURSE_NOTES",
+        "TEXTBOOK",
+        "EXERCISE",
+        "EXAM_PREP",
+        "SYLLABUS",
+        "ANNOUNCEMENT",
+        "ADMINISTRATIVE",
+        "OTHER"
+      ],
+      "default": "COURSE_NOTES"
+    },
+    "visibility": {
+      "type": "enumeration",
+      "enum": [
+        "GENERAL",
+        "CLASS_SPECIFIC"
+      ],
+      "default": "CLASS_SPECIFIC"
+    },
     "fileUrl": {
       "type": "string"
+    },
+    "fileName": {
+      "type": "string"
+    },
+    "fileSize": {
+      "type": "biginteger",
+      "default": "0"
+    },
+    "fileType": {
+      "type": "string"
+    },
+    "pageCount": {
+      "type": "integer"
+    },
+    "downloadCount": {
+      "type": "integer",
+      "default": 0
+    },
+    "uploadedByAdminOnBehalf": {
+      "type": "boolean",
+      "default": false
+    },
+    "isActive": {
+      "type": "boolean",
+      "default": true
     },
     "file": {
       "type": "media",
       "multiple": false,
-      "allowedTypes": ["files", "images", "videos", "audios"]
+      "allowedTypes": [
+        "files",
+        "images",
+        "videos",
+        "audios"
+      ]
     },
     "classe": {
       "type": "relation",
       "relation": "manyToOne",
+      "target": "api::school-class.school-class"
+    },
+    "targetClasses": {
+      "type": "relation",
+      "relation": "manyToMany",
       "target": "api::school-class.school-class"
     },
     "subject": {
@@ -37,6 +94,11 @@
       "target": "api::subject.subject"
     },
     "uploadedBy": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "plugin::users-permissions.user"
+    },
+    "teacher": {
       "type": "relation",
       "relation": "manyToOne",
       "target": "plugin::users-permissions.user"

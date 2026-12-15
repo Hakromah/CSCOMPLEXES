@@ -82,6 +82,8 @@ ssl
 nbproject
 public/uploads/*
 !public/uploads/.gitkeep
+private-storage/*
+!private-storage/.gitkeep
 .tsbuildinfo
 .eslintcache
 

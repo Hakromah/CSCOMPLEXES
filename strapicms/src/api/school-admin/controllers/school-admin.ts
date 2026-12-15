@@ -168,19 +168,66 @@ export default {
 
   // ─── Learning Materials ────────────────────────────────────────────
   async getAllMaterials(ctx: any) {
+    const user = ctx.state.user;
+    if (!user || user.schoolRole !== 'ADMIN') return ctx.forbidden('ADMIN role required');
     ctx.body = await strapi.service('api::school-admin.school-admin').getAllMaterials();
   },
 
   async createMaterial(ctx: any) {
-    ctx.body = await strapi.service('api::school-admin.school-admin').createMaterial(ctx.request.body);
+    const user = ctx.state.user;
+    if (!user || user.schoolRole !== 'ADMIN') return ctx.forbidden('ADMIN role required');
+    try {
+      if (ctx.request.files && (ctx.request.files.file || ctx.request.files.files)) {
+        const lmService = strapi.service('api::learning-material.learning-material') as any;
+        ctx.body = await lmService.createMaterialFromMultipart(user, ctx.request.body || {}, ctx.request.files);
+      } else {
+        ctx.body = await strapi.service('api::school-admin.school-admin').createMaterial(ctx.request.body, user);
+      }
+    } catch (err: any) {
+      ctx.status = err.status || 400;
+      ctx.body = { error: { message: err.message } };
+    }
+  },
+
+  async uploadMaterial(ctx: any) {
+    const user = ctx.state.user;
+    if (!user || user.schoolRole !== 'ADMIN') return ctx.forbidden('ADMIN role required');
+    try {
+      const lmService = strapi.service('api::learning-material.learning-material') as any;
+      ctx.body = await lmService.createMaterialFromMultipart(user, ctx.request.body || {}, ctx.request.files);
+    } catch (err: any) {
+      ctx.status = err.status || 400;
+      ctx.body = { error: { message: err.message } };
+    }
+  },
+
+  async updateMaterial(ctx: any) {
+    const user = ctx.state.user;
+    if (!user || user.schoolRole !== 'ADMIN') return ctx.forbidden('ADMIN role required');
+    try {
+      const lmService = strapi.service('api::learning-material.learning-material') as any;
+      ctx.body = await lmService.updateMaterialMetadata(user, Number(ctx.params.id), ctx.request.body || {});
+    } catch (err: any) {
+      ctx.status = err.status || 400;
+      ctx.body = { error: { message: err.message } };
+    }
   },
 
   async deleteMaterial(ctx: any) {
-    await strapi.service('api::school-admin.school-admin').deleteMaterial(Number(ctx.params.id));
-    ctx.body = {};
+    const user = ctx.state.user;
+    if (!user || user.schoolRole !== 'ADMIN') return ctx.forbidden('ADMIN role required');
+    try {
+      const lmService = strapi.service('api::learning-material.learning-material') as any;
+      ctx.body = await lmService.deleteMaterialSafe(user, Number(ctx.params.id));
+    } catch (err: any) {
+      ctx.status = err.status || 400;
+      ctx.body = { error: { message: err.message } };
+    }
   },
 
   async getMaterialAnalytics(ctx: any) {
+    const user = ctx.state.user;
+    if (!user || user.schoolRole !== 'ADMIN') return ctx.forbidden('ADMIN role required');
     ctx.body = await strapi.service('api::school-admin.school-admin').getMaterialAnalytics();
   },
 

@@ -16,6 +16,7 @@ import {
    Receipt,
    BadgeDollarSign,
    Calculator,
+   Lock,
    type LucideIcon,
 } from 'lucide-react';
 import api from '@/lib/api';
@@ -47,6 +48,7 @@ const getIcon = (name: string) => {
    if (n.includes('affectation étudiants')) return <BookOpenText className="w-4 h-4" />;
    if (n.includes('rapports') || n.includes('reports')) return <BarChart4 className="w-4 h-4" />;
    if (n.includes('message')) return <MessageSquare className="w-4 h-4" />;
+   if (n.includes('archives privées') || n.includes('private vault') || n.includes('coffre')) return <Lock className="w-4 h-4" />;
    if (n.includes('matériel pédagogique') || n.includes('upload') || n.includes('materials')) return <FileUp className="w-4 h-4" />;
    if (n.includes('gestion des présences') || n.includes('attendance')) return <UserCheck className="w-4 h-4" />;
    if (n.includes('étudiants') || n.includes('student')) return <Users className="w-4 h-4" />;

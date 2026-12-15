@@ -318,11 +318,7 @@ export default () => ({
         populate: ['exam', 'exam.subject'],
         sort: [{ createdAt: 'desc' }],
       }) as Promise<any[]>,
-      strapi.entityService.findMany('api::learning-material.learning-material', {
-        filters: classIds.length ? { classe: { id: { $in: classIds } } } : { id: -1 },
-        populate: ['subject'],
-        sort: [{ createdAt: 'desc' }],
-      }) as Promise<any[]>,
+      this.getAllStudentMaterials(studentId),
     ]);
 
     // Calculate Attendance
@@ -387,37 +383,70 @@ export default () => ({
 
   // ─── Learning Materials ───────────────────────────────────────────
 
-  async getMaterialsByClass(studentId: number, classId: number) {
-    // Security verification: Determine if the authenticated Student is actually in the requested Classroom
-    const studentClasses = await strapi.entityService.findMany('api::school-class.school-class', {
-      filters: { students: { id: studentId } }
-    }) as any[];
-    
-    if (!studentClasses.some(c => c.id === classId)) {
-        return []; // Block access
+  async getAllStudentMaterials(studentId: number) {
+    const lmService = strapi.service('api::learning-material.learning-material') as any;
+    const studentClasses = (await strapi.entityService.findMany('api::school-class.school-class', {
+      filters: { students: { id: studentId } },
+    })) as any[];
+    const classIds = (studentClasses || []).map((c: any) => c.id);
+    const populate = ['classe', 'targetClasses', 'subject', 'uploadedBy', 'teacher', 'file'];
+
+    const queries: Array<Promise<any[]>> = [
+      (strapi.entityService.findMany as any)('api::learning-material.learning-material', {
+        filters: { visibility: 'GENERAL' },
+        populate,
+        sort: [{ createdAt: 'desc' }],
+      }),
+    ];
+
+    if (classIds.length > 0) {
+      queries.push(
+        (strapi.entityService.findMany as any)('api::learning-material.learning-material', {
+          filters: { classe: { id: { $in: classIds } } },
+          populate,
+          sort: [{ createdAt: 'desc' }],
+        }),
+        (strapi.entityService.findMany as any)('api::learning-material.learning-material', {
+          filters: { targetClasses: { id: { $in: classIds } } },
+          populate,
+          sort: [{ createdAt: 'desc' }],
+        })
+      );
     }
 
-    const materials = await strapi.entityService.findMany('api::learning-material.learning-material', {
-      filters: { classe: { id: classId } },
-      populate: ['uploadedBy', 'subject', 'classe'],
-      sort: { createdAt: 'desc' } as any,
-    }) as any[];
+    const results = await Promise.all(queries);
+    return lmService.deduplicateAndSerialize(results.flat());
+  },
 
-    return materials.map((m) => ({
-      id: m.id,
-      title: m.title,
-      description: m.description,
-      fileUrl: m.fileUrl,
-      fileName: m.fileName,
-      fileSize: m.fileSize,
-      fileType: m.fileType,
-      createdAt: m.createdAt,
-      className: m.classe?.name,
-      uploadedBy: {
-        id: m.uploadedBy?.id,
-        name: m.uploadedBy?.name || m.uploadedBy?.username,
-      },
-      subject: m.subject?.name,
-    }));
+  async getMaterialsByClass(studentId: number, classId: number) {
+    const lmService = strapi.service('api::learning-material.learning-material') as any;
+    const studentClasses = (await strapi.entityService.findMany('api::school-class.school-class', {
+      filters: { students: { id: studentId } },
+    })) as any[];
+
+    if (!studentClasses.some((c: any) => c.id === classId)) {
+      return []; // Block access
+    }
+
+    const populate = ['classe', 'targetClasses', 'subject', 'uploadedBy', 'teacher', 'file'];
+    const [bySingle, byMulti, general] = await Promise.all([
+      (strapi.entityService.findMany as any)('api::learning-material.learning-material', {
+        filters: { classe: { id: classId } },
+        populate,
+        sort: [{ createdAt: 'desc' }],
+      }),
+      (strapi.entityService.findMany as any)('api::learning-material.learning-material', {
+        filters: { targetClasses: { id: classId } },
+        populate,
+        sort: [{ createdAt: 'desc' }],
+      }),
+      (strapi.entityService.findMany as any)('api::learning-material.learning-material', {
+        filters: { visibility: 'GENERAL' },
+        populate,
+        sort: [{ createdAt: 'desc' }],
+      }),
+    ]);
+
+    return lmService.deduplicateAndSerialize([...(bySingle || []), ...(byMulti || []), ...(general || [])]);
   },
 });
